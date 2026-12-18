@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>タルトの層 並べ替え</title>
+<style>
+  :root { --bg:#fbf7f2; --ink:#3a2e28; --sub:#8a7a70; --ok:#2e7d4f; --ng:#c0392b; --card:#fff; --line:#e6dcd2; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 16px 6px; }
+  h1 { font-size:18px; margin:0; }
+  .tabs { display:flex; gap:6px; padding:8px 16px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:8px 12px; font-size:14px; color:var(--ink); }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .opts { display:flex; gap:14px; padding:2px 16px 8px; font-size:13px; color:var(--sub); align-items:center; }
+  main { padding:0 16px 24px; }
+  .q { font-size:15px; margin:6px 0 10px; }
+  .q b { font-size:17px; }
+  .stack { display:flex; flex-direction:column-reverse; gap:4px; min-height:200px; padding:10px; background:var(--card);
+           border:1px dashed var(--line); border-radius:14px; margin-bottom:6px; }
+  .stack .layer { border-radius:10px; padding:10px 12px; font-size:15px; display:flex; justify-content:space-between; align-items:center; color:#fff; }
+  .stack .slot { border:1px dashed var(--line); border-radius:10px; padding:10px 12px; font-size:13px; color:var(--sub); }
+  .label { font-size:12px; color:var(--sub); text-align:center; margin-bottom:12px; }
+  .choices { display:grid; grid-template-columns:1fr; gap:8px; }
+  .choices button { text-align:left; border:1px solid var(--line); background:var(--card); border-radius:12px; padding:13px 14px; font-size:15px; color:var(--ink); }
+  .choices button:disabled { opacity:.35; }
+  .choices button.wrong { border-color:var(--ng); background:#fdecea; animation:shake .3s; }
+  @keyframes shake { 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+  .msg { min-height:24px; margin:10px 0; font-size:15px; }
+  .msg.ok { color:var(--ok); font-weight:bold; } .msg.ng { color:var(--ng); }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  .row button { flex:1; border:none; border-radius:12px; padding:13px; font-size:15px; background:var(--ink); color:#fff; }
+  .row button.sec { background:var(--line); color:var(--ink); }
+  .score { font-size:12px; color:var(--sub); padding:0 16px; }
+</style>
+</head>
+<body>
+<header><h1>タルトの層 並べ替え（下から順に）</h1></header>
+<div class="tabs" id="tabs"></div>
+<div class="opts">
+  <label><input type="checkbox" id="decoy" checked> ほかのタルトの層もまぜる（むずかしい）</label>
+</div>
+<div class="score" id="score"></div>
+<main>
+  <div class="q" id="q"></div>
+  <div class="stack" id="stack"></div>
+  <div class="label">↑ 上　　（ここに下から積み上がります）　　下 ↓</div>
+  <div class="msg" id="msg"></div>
+  <div class="choices" id="choices"></div>
+  <div class="row">
+    <button class="sec" id="retry">やり直す</button>
+    <button id="next">次のタルト</button>
+  </div>
+</main>
+<script>
+// 層は「下から上」の順。色は見た目の目安
+const TARTS = [
+  { key:"amamiru", name:"あまみる", full:"あまおうとミルククリームのタルト",
+    layers:[
+      ["ケークタルト","#c9955c"],
+      ["チョコクランチ・ラズベリージャム","#8e3b46"],
+      ["ミルククリーム（練乳＋ホイップ）","#e9dcc4"],
+      ["チョコスポンジ","#5a3a2a"],
+      ["いちごクリーム","#e88fa0"],
+    ]},
+  { key:"shine", name:"シャイン", full:"シャインマスカットといちごのタルト",
+    layers:[
+      ["アーモンドタルト","#c08a4e"],
+      ["ベリーローズジャム（ラズベリー・ローズ・ライチ）","#b8435a"],
+      ["トンカ豆香るディプロマットクリーム","#e8cf8f"],
+      ["プレーンスポンジ","#e9c98a"],
+      ["シャインマスカルポーネクリーム","#b9cf8a"],
+    ]},
+  { key:"fuyumomo", name:"冬桃チーズ", full:"岡山県産冬桃がたりのベイクドチーズタルト（千葉・新宿店舗限定）",
+    layers:[
+      ["北海道ベイクドチーズタルト（クランベリー入り）","#e3c27a"],
+      ["岡山県産冬桃（飾り・金箔）","#f3d9c2"],
+    ]},
+];
+const DARK = new Set(["#e9dcc4","#e8cf8f","#e9c98a","#b9cf8a","#e3c27a","#f3d9c2","#e88fa0"]);
+const $ = id => document.getElementById(id);
+const store = JSON.parse(localStorage.getItem("tartLayerScore") || "{}");
+let cur = 0, step = 0, misses = 0;
+
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function renderTabs(){
+  $("tabs").innerHTML = "";
+  TARTS.forEach((t,i)=>{
+    const b=document.createElement("button"); b.textContent=t.name; if(i===cur) b.className="on";
+    b.onclick=()=>{cur=i; start();}; $("tabs").appendChild(b);
+  });
+}
+function renderScore(){
+  const t=TARTS[cur], s=store[t.key]||{play:0,perfect:0};
+  $("score").textContent = `${t.name}：${s.play}回中 ノーミス ${s.perfect}回`;
+}
+function start(){
+  step=0; misses=0; renderTabs(); renderScore();
+  const t=TARTS[cur];
+  $("q").innerHTML = `<b>${t.name}</b>（${t.full}）の層を、<b>いちばん下から</b>順にタップ`;
+  let opts = t.layers.map(l=>l[0]);
+  if($("decoy").checked){
+    const others = TARTS.filter((_,i)=>i!==cur).flatMap(x=>x.layers.map(l=>l[0])).filter(n=>!opts.includes(n));
+    opts = opts.concat(shuffle(others).slice(0, t.layers.length<=2 ? 3 : 2));
+  }
+  $("choices").innerHTML = "";
+  shuffle(opts).forEach(name=>{
+    const b=document.createElement("button"); b.textContent=name; b.onclick=()=>pick(b,name);
+    $("choices").appendChild(b);
+  });
+  $("msg").textContent=""; $("msg").className="msg";
+  drawStack();
+}
+function drawStack(){
+  const t=TARTS[cur], st=$("stack"); st.innerHTML="";
+  t.layers.forEach((l,i)=>{
+    const d=document.createElement("div");
+    if(i<step){ d.className="layer"; d.style.background=l[1]; if(DARK.has(l[1])) d.style.color="#3a2e28";
+      d.innerHTML=`<span>${l[0]}</span><span>${i===0?"いちばん下":i===t.layers.length-1?"いちばん上":""}</span>`; }
+    else { d.className="slot"; d.textContent = i===step ? `下から${i+1}番目は？` : "　"; }
+    st.appendChild(d);
+  });
+}
+function pick(btn,name){
+  const t=TARTS[cur];
+  if(name===t.layers[step][0]){
+    btn.disabled=true; step++; drawStack();
+    document.querySelectorAll(".choices .wrong").forEach(x=>x.classList.remove("wrong"));
+    $("msg").className="msg"; $("msg").textContent="";
+    if(step===t.layers.length) finish();
+  } else {
+    misses++; btn.classList.remove("wrong"); void btn.offsetWidth; btn.classList.add("wrong");
+    const isOther = !t.layers.some(l=>l[0]===name);
+    $("msg").className="msg ng";
+    $("msg").textContent = isOther ? `「${name}」は${t.name}の層ではありません` : `ちがいます。下から${step+1}番目ではありません`;
+  }
+}
+function finish(){
+  const t=TARTS[cur], s=store[t.key]||{play:0,perfect:0};
+  s.play++; if(misses===0) s.perfect++; store[t.key]=s;
+  localStorage.setItem("tartLayerScore", JSON.stringify(store));
+  [...$("choices").children].forEach(b=>b.disabled=true);
+  $("msg").className="msg ok";
+  $("msg").textContent = misses===0 ? "全部正解！ノーミスです" : `完成！まちがい ${misses}回`;
+  renderScore();
+}
+$("retry").onclick=start;
+$("next").onclick=()=>{cur=(cur+1)%TARTS.length; start();};
+$("decoy").onchange=start;
+start();
+</script>
+</body>
+</html>
