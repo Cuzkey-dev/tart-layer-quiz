@@ -89,6 +89,11 @@
   .choices .startpick .normal { background:var(--ok); }
   .choices .startpick .hard { background:#c0562b; animation-delay:.8s; }
   @keyframes breath { 50%{ transform:scale(1.04); } }
+  .countdown { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:120px; font-weight:900;
+               color:var(--ink); font-variant-numeric:tabular-nums; }
+  .countdown.go { color:var(--ok); font-size:96px; }
+  .countdown.pop { animation:cdpop .6s ease-out; }
+  @keyframes cdpop { 0%{ transform:scale(2.2); opacity:0 } 35%{ transform:scale(.92); opacity:1 } 60%{ transform:scale(1.05) } 100%{ transform:scale(1); opacity:.85 } }
   .modal { position:fixed; inset:0; background:rgba(40,30,25,.45); display:flex; align-items:center; justify-content:center; z-index:70; animation:fade .2s; }
   @keyframes fade { from{opacity:0} }
   .modal .box { background:#fff; border-radius:18px; padding:20px 18px 16px; width:min(86vw,340px); text-align:center; animation:rise .25s ease-out; }
@@ -236,6 +241,7 @@ function renderScore(){
 function elapsed(){ return (performance.now()-t0)/1000 + misses*PENALTY; }
 function showTime(v){ $("timer").innerHTML = `${v.toFixed(1)}<small>秒</small>`; }
 function start(){
+  cdId++; // 数えている途中なら止める
   step=0; misses=0; finished=false; renderTabs(); renderScore();
   clearInterval(tick_); $("timer").className="timer"; showTime(0);
   renderRank();
@@ -253,8 +259,22 @@ function start(){
   });
   $("choices").appendChild(sp);
 }
+// ノーマル/ハードを押したら 3・2・1 と数えてから始める
+let cdId = 0;
 function begin(m){
-  const t=TARTS[cur]; hard=m; rankHard=m; renderRank();
+  const id = ++cdId; hard=m; rankHard=m; renderRank();
+  $("choices").innerHTML = ""; $("choices").classList.add("wait");
+  const cd=document.createElement("div"); cd.className="countdown"; $("choices").appendChild(cd);
+  const steps=[["3",523],["2",523],["1",523],["GO!",1047]];
+  steps.forEach(([txt,f],i)=>setTimeout(()=>{
+    if(id!==cdId) return; // 途中でタルトを変えたら取りやめ
+    cd.textContent=txt; cd.className="countdown"+(i===3?" go":""); void cd.offsetWidth; cd.classList.add("pop");
+    tone(f,0,i===3?0.25:0.12,"triangle",0.2); vib(i===3?40:15);
+    if(i===3){ const [x,y]=center(cd); burst(x,y,GREEN,40,9,{star:true}); setTimeout(()=>{ if(id===cdId) play(); },350); }
+  }, i*700));
+}
+function play(){
+  const t=TARTS[cur];
   let opts = t.layers.map(l=>l[0]);
   if(hard){
     const others = TARTS.filter((_,i)=>i!==cur).flatMap(x=>x.layers.map(l=>l[0])).filter(n=>!opts.includes(n));
@@ -266,7 +286,6 @@ function begin(m){
     $("choices").appendChild(b);
   });
   $("msg").textContent=""; $("msg").className="msg";
-  tone(784,0,0.1,"triangle"); vib(15);
   t0=performance.now(); tick_=setInterval(()=>showTime(elapsed()),100);
 }
 function drawStack(){
