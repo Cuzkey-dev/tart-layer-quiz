@@ -106,6 +106,7 @@
   .modal input { width:100%; font-size:17px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:10px; }
   .modal button { width:100%; border:none; border-radius:12px; padding:13px; font-size:16px; font-weight:bold; background:var(--ink); color:#fff; }
   .modal .skip { font-size:12px; color:var(--sub); margin-top:10px; }
+  .modal .res b { color:var(--ng); }
   .bonusbox { border:3px solid #e0b100; background:linear-gradient(#fffbea,#fff); position:relative; animation:bpop .45s cubic-bezier(.2,1.6,.4,1); }
   @keyframes bpop { 0%{ transform:scale(.5) rotate(-4deg); opacity:0 } 100%{ transform:none; opacity:1 } }
   .bonusbox .btag { position:absolute; top:-14px; left:50%; transform:translateX(-50%); background:#e0b100; color:#fff; font-weight:900;
@@ -414,9 +415,10 @@ function bonus(rec,t,perfect){
              [...opts.querySelectorAll("button")].find(x=>x.textContent.includes(t.pair.drink)).classList.add("right"); }
       res.className="bres "+(ok?"ok":"ng");
       res.innerHTML=`<b>${ok?"正解！":(b?"ざんねん！":"時間切れ！")+" 正解は "+t.pair.drink}</b><br>${t.pair.why}`;
-      const next=document.createElement("button"); next.className="bnext"; next.textContent="つぎへ";
-      const id=cdId; next.onclick=()=>{ m.remove(); if(id===cdId) askName(rec,t,perfect); };
-      res.appendChild(next);
+      // 正解ならそのまま進む。まちがい・時間切れは説明を読めるよう「つぎへ」を押すまで待つ
+      const id=cdId, go=()=>{ if(!m.isConnected) return; m.remove(); if(id===cdId) askName(rec,t,perfect); };
+      if(ok) setTimeout(go,1300);
+      else { const next=document.createElement("button"); next.className="bnext"; next.textContent="つぎへ"; next.onclick=go; res.appendChild(next); }
   }
   shuffle(DRINKS).forEach(([d,ab,em])=>{
     const b=document.createElement("button"); b.dataset.drink=d; b.innerHTML=`${em} ${d}<small>（${ab}）</small>`;
@@ -426,21 +428,24 @@ function bonus(rec,t,perfect){
   document.body.appendChild(m); tone(659,0,0.1,"triangle"); tone(880,0.08,0.15,"triangle"); tone(1175,0.16,0.2,"triangle");
 }
 // クリア後に名前を聞く（任意）。枠の外をタップしたら名前なしで記録
+// 名前を登録済みなら枠外タップでもその名前で記録。未登録のときだけ名前を促す
+const esc = x => String(x).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function askName(rec,t,perfect){
-  const m=document.createElement("div"); m.className="modal";
+  const m=document.createElement("div"), saved=myName(); m.className="modal";
   rec.score=total(rec);
   const bd=rec.parts.map(([k,v])=>`<span>${k} ${v>0?"+":""}${v}</span>`).join("");
   m.innerHTML=`<div class="box"><h3>${rec.score.toLocaleString()}点</h3>
     <div class="bd">${bd}</div>
-    <div class="res">${t.name}・${rec.hard?"ハード":"ノーマル"}・${rec.time.toFixed(1)}秒<br>名前を入れるとランキングに載ります</div>
+    <div class="res">${t.name}・${rec.hard?"ハード":"ノーマル"}・${rec.time.toFixed(1)}秒${saved?"":"<br><b>名前を入れるとランキングに載ります</b>"}</div>
     <input maxlength="12" placeholder="名前（12文字まで）" autocomplete="nickname">
-    <button>この名前で記録</button><div class="skip">枠の外をタップすると名前なしで記録します</div></div>`;
-  const inp=m.querySelector("input"); inp.value=myName();
+    <button>この名前で記録</button>
+    <div class="skip">${saved?`枠の外をタップしても「${esc(saved)}」で記録します`:"枠の外をタップすると名前なしで記録します"}</div></div>`;
+  const inp=m.querySelector("input"); inp.value=saved;
   let done=false;
   const close=(name)=>{ if(done) return; done=true; m.remove(); rec.name=name; const {parts,...r}=rec; submit(r); };
   m.querySelector("button").onclick=()=>{ const v=inp.value.trim(); if(v) localStorage.setItem("tartLayerName",v); close(v||NONAME); };
   inp.onkeydown=e=>{ if(e.key==="Enter") m.querySelector("button").click(); };
-  m.onclick=e=>{ if(e.target===m) close(NONAME); };
+  m.onclick=e=>{ if(e.target===m) close(saved||NONAME); };
   document.body.appendChild(m);
 }
 // 順位（1人1件・いちばん高い点数。同点なら速いほう）
