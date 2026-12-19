@@ -40,6 +40,7 @@
   .row { display:flex; gap:8px; margin-top:8px; }
   .row button { flex:1; border:none; border-radius:12px; padding:13px; font-size:15px; background:var(--ink); color:#fff; }
   .row button.sec { background:var(--line); color:var(--ink); }
+  .row button[hidden] { display:none; }
   .score { font-size:12px; color:var(--sub); padding:0 16px; }
   /* 演出 */
   #fx { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:50; }
@@ -276,6 +277,7 @@ function elapsed(){ return (performance.now()-t0)/1000 + misses*PENALTY; }
 function showTime(v){ $("timer").innerHTML = `${v.toFixed(1)}<small>秒</small>`; }
 function start(){
   cdId++; // 数えている途中なら止める
+  $("retry").hidden=true; // 「やり直す」は解いている間だけ出す
   step=0; misses=0; finished=false; renderTabs(); renderScore();
   clearInterval(tick_); $("timer").className="timer"; showTime(0);
   renderRank();
@@ -312,7 +314,7 @@ function begin(m){
   }, i*700));
 }
 function play(){
-  const t=TARTS[cur];
+  const t=TARTS[cur]; $("retry").hidden=false;
   let opts = t.layers.map(l=>l[0]);
   if(hard){
     const others = TARTS.filter((_,i)=>i!==cur).flatMap(x=>x.layers.map(l=>l[0])).filter(n=>!opts.includes(n));
