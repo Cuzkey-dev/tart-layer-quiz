@@ -12,9 +12,8 @@
   h1 { font-size:16px; margin:0; }
   header { display:flex; justify-content:space-between; align-items:center; }
   header label { font-size:13px; color:var(--sub); }
-  .tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:6px 16px; }
-  .tabs button { border:1px solid var(--line); background:var(--card); border-radius:12px; padding:6px 6px; font-size:12px; line-height:1.3; color:var(--ink); }
-  .tabs button small { display:block; font-size:10px; opacity:.7; margin-top:2px; }
+  .tabs { display:flex; gap:6px; padding:6px 16px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 12px; font-size:14px; color:var(--ink); }
   .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
   main { padding:0 16px 24px; }
   .qrow { display:flex; align-items:flex-end; gap:8px; margin:4px 0 8px; }
@@ -226,13 +225,13 @@ function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.flo
 function renderTabs(){
   $("tabs").innerHTML = "";
   TARTS.forEach((t,i)=>{
-    const b=document.createElement("button"); b.innerHTML=`${official(t)}<small>${t.name}</small>`; if(i===cur) b.className="on";
+    const b=document.createElement("button"); b.textContent=t.name; if(i===cur) b.className="on";
     b.onclick=()=>{cur=i; start();}; $("tabs").appendChild(b);
   });
 }
 function renderScore(){
   const t=TARTS[cur], s=store[t.key]||{play:0,perfect:0};
-  $("score").textContent = `このタルト：${s.play}回中 ノーミス ${s.perfect}回`;
+  $("score").textContent = `${t.name}：${s.play}回中 ノーミス ${s.perfect}回`;
 }
 function elapsed(){ return (performance.now()-t0)/1000 + misses*PENALTY; }
 function showTime(v){ $("timer").innerHTML = `${v.toFixed(1)}<small>秒</small>`; }
@@ -241,7 +240,7 @@ function start(){
   clearInterval(tick_); $("timer").className="timer"; showTime(0);
   renderRank();
   const t=TARTS[cur];
-  $("q").innerHTML = `<b>${official(t)}</b><span class="ab">（${t.name}）</span><br><span class="how">層を<b>いちばん下から</b>順にタップ</span>`;
+  $("q").innerHTML = `<b>${official(t)}</b><br><span class="how">層を<b>いちばん下から</b>順にタップ</span>`;
   $("msg").textContent=""; $("msg").className="msg";
   drawStack();
   // スタート画面：ノーマルかハードを選んだ瞬間から計測する
@@ -306,7 +305,7 @@ function pick(btn,name){
     document.body.appendChild(pe); setTimeout(()=>pe.remove(),950); showTime(elapsed());
     const isOther = !t.layers.some(l=>l[0]===name);
     $("msg").className="msg ng";
-    $("msg").textContent = isOther ? `「${name}」は${official(t)}の層ではありません` : `ちがいます。下から${step+1}番目ではありません`;
+    $("msg").textContent = isOther ? `「${name}」は${t.name}の層ではありません` : `ちがいます。下から${step+1}番目ではありません`;
   }
 }
 function finish(){
@@ -336,7 +335,7 @@ function finish(){
 function askName(rec,t,perfect){
   const m=document.createElement("div"); m.className="modal";
   m.innerHTML=`<div class="box"><h3>${perfect?"ノーミス！":"クリア！"} ${rec.time.toFixed(1)}秒</h3>
-    <div class="res">${official(t)}・${rec.hard?"ハード":"ノーマル"}<br>名前を入れるとランキングに載ります</div>
+    <div class="res">${t.name}・${rec.hard?"ハード":"ノーマル"}<br>名前を入れるとランキングに載ります</div>
     <input maxlength="12" placeholder="名前（12文字まで）" autocomplete="nickname">
     <button>この名前で記録</button><div class="skip">枠の外をタップすると名前なしで記録します</div></div>`;
   const inp=m.querySelector("input"); inp.value=myName();
@@ -362,7 +361,7 @@ function ranking(tart,hard,p){
 }
 function renderRank(){
   const t=TARTS[cur], me=myName();
-  $("rankTitle").textContent = `ランキング：${official(t)}`;
+  $("rankTitle").textContent = `ランキング：${t.name}`;
   $("mtabs").innerHTML="";
   MODES.forEach(([m,label])=>{ const b=document.createElement("button"); b.textContent=label; if(m===rankHard) b.className="on";
     b.onclick=()=>{rankHard=m; renderRank();}; $("mtabs").appendChild(b); });
