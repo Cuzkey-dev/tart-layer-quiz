@@ -89,8 +89,11 @@
   .choices .startpick .normal { background:var(--ok); }
   .choices .startpick .hard { background:#c0562b; animation-delay:.8s; }
   @keyframes breath { 50%{ transform:scale(1.04); } }
-  .countdown { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:120px; font-weight:900;
-               color:var(--ink); font-variant-numeric:tabular-nums; }
+  .cdbox { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+  .cdname { font-size:22px; font-weight:900; text-align:center; line-height:1.35; padding:10px 14px; border-radius:14px;
+            background:var(--card); border:2px solid var(--line); max-width:100%; animation:rise .3s ease-out; }
+  .cdname small { display:block; font-size:12px; font-weight:normal; color:var(--sub); }
+  .countdown { font-size:110px; font-weight:900; line-height:1.1; height:130px; color:var(--ink); font-variant-numeric:tabular-nums; }
   .countdown.go { color:var(--ok); font-size:96px; }
   .countdown.pop { animation:cdpop .6s ease-out; }
   @keyframes cdpop { 0%{ transform:scale(2.2); opacity:0 } 35%{ transform:scale(.92); opacity:1 } 60%{ transform:scale(1.05) } 100%{ transform:scale(1); opacity:.85 } }
@@ -264,7 +267,11 @@ let cdId = 0;
 function begin(m){
   const id = ++cdId; hard=m; rankHard=m; renderRank();
   $("choices").innerHTML = ""; $("choices").classList.add("wait");
-  const cd=document.createElement("div"); cd.className="countdown"; $("choices").appendChild(cd);
+  // 数えている間に商品名を覚えられるよう、正式名称を大きく出す
+  const t=TARTS[cur], note=(t.full.match(/（.*?）/)||[""])[0];
+  const box=document.createElement("div"); box.className="cdbox";
+  box.innerHTML=`<div class="cdname">${official(t)}${note?`<small>${note}</small>`:""}</div><div class="countdown"></div>`;
+  $("choices").appendChild(box); const cd=box.querySelector(".countdown");
   const steps=[["3",523],["2",523],["1",523],["GO!",1047]];
   steps.forEach(([txt,f],i)=>setTimeout(()=>{
     if(id!==cdId) return; // 途中でタルトを変えたら取りやめ
