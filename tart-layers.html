@@ -10,21 +10,28 @@
   body { margin:0; font-family:"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--ink); }
   header { padding:10px 16px 2px; }
   h1 { font-size:16px; margin:0; }
-  .tabs { display:flex; gap:6px; padding:6px 16px; flex-wrap:wrap; }
-  .tabs button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 12px; font-size:14px; color:var(--ink); }
+  header { display:flex; justify-content:space-between; align-items:center; }
+  header label { font-size:13px; color:var(--sub); }
+  .tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:6px 16px; }
+  .tabs button { border:1px solid var(--line); background:var(--card); border-radius:12px; padding:6px 6px; font-size:12px; line-height:1.3; color:var(--ink); }
+  .tabs button small { display:block; font-size:10px; opacity:.7; margin-top:2px; }
   .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
-  .opts { display:flex; gap:14px; padding:0 16px 4px; font-size:13px; color:var(--sub); align-items:center; }
   main { padding:0 16px 24px; }
   .qrow { display:flex; align-items:flex-end; gap:8px; margin:4px 0 8px; }
   .q { font-size:14px; flex:1; }
-  .q b { font-size:17px; }
+  .q b { font-size:16px; }
+  .q .ab { font-size:12px; color:var(--sub); }
+  .q .how { font-size:13px; }
+  .q .how b { font-size:13px; }
   .stack { display:flex; flex-direction:column-reverse; gap:4px; padding:8px; background:var(--card);
            border:1px dashed var(--line); border-radius:14px; margin-bottom:4px; }
   .stack .layer { border-radius:10px; padding:8px 12px; font-size:15px; display:flex; justify-content:space-between; align-items:center; color:#fff; }
   .stack .slot { border:1px dashed var(--line); border-radius:10px; padding:8px 12px; font-size:13px; color:var(--sub); }
   .label { font-size:12px; color:var(--sub); text-align:center; margin-bottom:6px; }
   .choices { display:grid; grid-template-columns:1fr; gap:7px; position:relative; }
-  .choices.wait button:not(.startbtn) { visibility:hidden; }
+  .choices.wait { min-height:290px; }
+  .choices.many { gap:5px; }
+  .choices.many button { padding:8px 12px; font-size:14px; }
   .choices button { text-align:left; border:1px solid var(--line); background:var(--card); border-radius:12px; padding:11px 14px; font-size:15px; color:var(--ink); }
   .choices button:disabled { opacity:.35; }
   .choices button.wrong { border-color:var(--ng); background:#fdecea; animation:shake .3s; }
@@ -75,10 +82,14 @@
   .rank li .ms { font-size:12px; color:var(--sub); width:4.5em; text-align:right; }
   .rank li.me { background:#e3f5ea; border-radius:8px; }
   .rank .empty { color:var(--sub); font-size:14px; padding:8px 4px; }
-  .choices .startbtn { position:absolute; text-align:center; inset:0; margin:auto; width:70%; height:84px; border:none; border-radius:999px; background:var(--ok); color:#fff;
-              font-size:24px; font-weight:900; letter-spacing:.1em; box-shadow:0 6px 0 #1f5a38; animation:breath 1.4s ease-in-out infinite; }
-  .choices .startbtn:active { transform:translateY(4px); box-shadow:0 2px 0 #1f5a38; }
-  @keyframes breath { 50%{ transform:scale(1.05); } }
+  .choices .startpick { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:16px; }
+  .choices .startpick button { width:82%; border:none; border-radius:20px; padding:14px 10px; color:#fff; font-size:22px; font-weight:900;
+              letter-spacing:.05em; text-align:center; box-shadow:0 6px 0 rgba(0,0,0,.25); animation:breath 1.6s ease-in-out infinite; }
+  .choices .startpick button small { display:block; font-size:12px; font-weight:normal; letter-spacing:0; opacity:.92; margin-top:2px; }
+  .choices .startpick button:active { transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.25); }
+  .choices .startpick .normal { background:var(--ok); }
+  .choices .startpick .hard { background:#c0562b; animation-delay:.8s; }
+  @keyframes breath { 50%{ transform:scale(1.04); } }
   .modal { position:fixed; inset:0; background:rgba(40,30,25,.45); display:flex; align-items:center; justify-content:center; z-index:70; animation:fade .2s; }
   @keyframes fade { from{opacity:0} }
   .modal .box { background:#fff; border-radius:18px; padding:20px 18px 16px; width:min(86vw,340px); text-align:center; animation:rise .25s ease-out; }
@@ -92,12 +103,8 @@
 </style>
 </head>
 <body>
-<header><h1>タルトの層 並べ替え（下から順に）</h1></header>
+<header><h1>タルトの層 並べ替え（下から順に）</h1><label><input type="checkbox" id="sound" checked> 音</label></header>
 <div class="tabs" id="tabs"></div>
-<div class="opts">
-  <label><input type="checkbox" id="decoy"> ほかのタルトの層もまぜる（むずかしい）</label>
-  <label><input type="checkbox" id="sound" checked> 音</label>
-</div>
 <canvas id="fx"></canvas>
 <div class="score" id="score"></div>
 <main>
@@ -112,6 +119,7 @@
   </div>
   <section class="rank">
     <h2 id="rankTitle">ランキング</h2>
+    <div class="ptabs" id="mtabs"></div>
     <div class="ptabs" id="ptabs"></div>
     <ol id="rankList"></ol>
     <div class="rnote">タイム＝かかった時間＋まちがい1回につき3秒。1人いちばん速い記録だけ載ります。</div>
@@ -151,6 +159,9 @@ let cur = 0, step = 0, misses = 0, justAdded = false;
 const GAS_URL = "https://script.google.com/macros/s/AKfycbyhf-Qk8XZco7cRqQq7CYpxrbtkRBA9NMJ_Np9f5mtSLw0BLcC76RTxGYMBr7VVaCUPwQ/exec"; // 記録置き場（Googleスプレッドシート＋GAS）
 const PENALTY = 3;             // まちがい1回あたりの加算秒
 let t0 = 0, tick_ = 0, finished = false, rows = [], period = "day", sent = [];
+let hard = 0, rankHard = 0; // 0=ノーマル（そのタルトの層だけ） 1=ハード（ほかのタルトの層もまざる）
+const MODES = [[0,"ノーマル"],[1,"ハード"]];
+const official = t => t.full.replace(/（.*?）/g,""); // 正式名称（店舗限定などの注記を除く）
 const myName = () => localStorage.getItem("tartLayerName") || "";
 const NONAME = "ななし";
 const PERIODS = [["day","今日"],["week","今週"],["month","今月"]];
@@ -215,13 +226,13 @@ function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.flo
 function renderTabs(){
   $("tabs").innerHTML = "";
   TARTS.forEach((t,i)=>{
-    const b=document.createElement("button"); b.textContent=t.name; if(i===cur) b.className="on";
+    const b=document.createElement("button"); b.innerHTML=`${official(t)}<small>${t.name}</small>`; if(i===cur) b.className="on";
     b.onclick=()=>{cur=i; start();}; $("tabs").appendChild(b);
   });
 }
 function renderScore(){
   const t=TARTS[cur], s=store[t.key]||{play:0,perfect:0};
-  $("score").textContent = `${t.name}：${s.play}回中 ノーミス ${s.perfect}回`;
+  $("score").textContent = `このタルト：${s.play}回中 ノーミス ${s.perfect}回`;
 }
 function elapsed(){ return (performance.now()-t0)/1000 + misses*PENALTY; }
 function showTime(v){ $("timer").innerHTML = `${v.toFixed(1)}<small>秒</small>`; }
@@ -230,25 +241,34 @@ function start(){
   clearInterval(tick_); $("timer").className="timer"; showTime(0);
   renderRank();
   const t=TARTS[cur];
-  $("q").innerHTML = `<b>${t.name}</b>（${t.full}）の層を、<b>いちばん下から</b>順にタップ`;
+  $("q").innerHTML = `<b>${official(t)}</b><span class="ab">（${t.name}）</span><br><span class="how">層を<b>いちばん下から</b>順にタップ</span>`;
+  $("msg").textContent=""; $("msg").className="msg";
+  drawStack();
+  // スタート画面：ノーマルかハードを選んだ瞬間から計測する
+  $("choices").innerHTML = ""; $("choices").classList.add("wait"); $("choices").classList.remove("many");
+  const sp=document.createElement("div"); sp.className="startpick";
+  MODES.forEach(([m,label])=>{
+    const b=document.createElement("button"); b.className=m?"hard":"normal";
+    b.innerHTML=`${label}<small>${m?"ほかのタルトの層もまざる":"このタルトの層だけ"}</small>`;
+    b.onclick=()=>begin(m); sp.appendChild(b);
+  });
+  $("choices").appendChild(sp);
+}
+function begin(m){
+  const t=TARTS[cur]; hard=m; rankHard=m; renderRank();
   let opts = t.layers.map(l=>l[0]);
-  if($("decoy").checked){
+  if(hard){
     const others = TARTS.filter((_,i)=>i!==cur).flatMap(x=>x.layers.map(l=>l[0])).filter(n=>!opts.includes(n));
     opts = opts.concat(shuffle(others).slice(0, t.layers.length<=2 ? 3 : 2));
   }
-  $("choices").innerHTML = "";
+  $("choices").innerHTML = ""; $("choices").classList.remove("wait"); $("choices").classList.toggle("many", opts.length>5);
   shuffle(opts).forEach(name=>{
     const b=document.createElement("button"); b.textContent=`${EMOJI[name]||""} ${name}`; b.onclick=()=>pick(b,name);
     $("choices").appendChild(b);
   });
   $("msg").textContent=""; $("msg").className="msg";
-  drawStack();
-  // スタートを押すまで選択肢を伏せ、押した瞬間から計測する
-  $("choices").classList.add("wait");
-  const sb=document.createElement("button"); sb.className="startbtn"; sb.textContent="スタート";
-  sb.onclick=()=>{ sb.remove(); $("choices").classList.remove("wait"); tone(784,0,0.1,"triangle"); vib(15);
-    t0=performance.now(); tick_=setInterval(()=>showTime(elapsed()),100); };
-  $("choices").appendChild(sb);
+  tone(784,0,0.1,"triangle"); vib(15);
+  t0=performance.now(); tick_=setInterval(()=>showTime(elapsed()),100);
 }
 function drawStack(){
   const t=TARTS[cur], st=$("stack"); st.innerHTML="";
@@ -286,14 +306,14 @@ function pick(btn,name){
     document.body.appendChild(pe); setTimeout(()=>pe.remove(),950); showTime(elapsed());
     const isOther = !t.layers.some(l=>l[0]===name);
     $("msg").className="msg ng";
-    $("msg").textContent = isOther ? `「${name}」は${t.name}の層ではありません` : `ちがいます。下から${step+1}番目ではありません`;
+    $("msg").textContent = isOther ? `「${name}」は${official(t)}の層ではありません` : `ちがいます。下から${step+1}番目ではありません`;
   }
 }
 function finish(){
   const t=TARTS[cur], s=store[t.key]||{play:0,perfect:0};
   clearInterval(tick_); finished=true;
   const time=Math.round(elapsed()*10)/10; showTime(time); $("timer").className="timer done";
-  const rec={name:"", tart:t.key, time, miss:misses, hard:$("decoy").checked?1:0};
+  const rec={name:"", tart:t.key, time, miss:misses, hard};
   s.play++; if(misses===0) s.perfect++; store[t.key]=s;
   localStorage.setItem("tartLayerScore", JSON.stringify(store));
   [...$("choices").children].forEach(b=>b.disabled=true);
@@ -316,7 +336,7 @@ function finish(){
 function askName(rec,t,perfect){
   const m=document.createElement("div"); m.className="modal";
   m.innerHTML=`<div class="box"><h3>${perfect?"ノーミス！":"クリア！"} ${rec.time.toFixed(1)}秒</h3>
-    <div class="res">${t.name}${rec.hard?"（むずかしい）":""}　名前を入れるとランキングに載ります</div>
+    <div class="res">${official(t)}・${rec.hard?"ハード":"ノーマル"}<br>名前を入れるとランキングに載ります</div>
     <input maxlength="12" placeholder="名前（12文字まで）" autocomplete="nickname">
     <button>この名前で記録</button><div class="skip">枠の外をタップすると名前なしで記録します</div></div>`;
   const inp=m.querySelector("input"); inp.value=myName();
@@ -341,14 +361,17 @@ function ranking(tart,hard,p){
   return Object.values(best).sort((a,b)=>a.time-b.time || a.t-b.t);
 }
 function renderRank(){
-  const t=TARTS[cur], hard=$("decoy").checked?1:0, me=myName();
-  $("rankTitle").textContent = `ランキング：${t.name}${hard?"（むずかしい）":""}`;
+  const t=TARTS[cur], me=myName();
+  $("rankTitle").textContent = `ランキング：${official(t)}`;
+  $("mtabs").innerHTML="";
+  MODES.forEach(([m,label])=>{ const b=document.createElement("button"); b.textContent=label; if(m===rankHard) b.className="on";
+    b.onclick=()=>{rankHard=m; renderRank();}; $("mtabs").appendChild(b); });
   $("ptabs").innerHTML="";
   PERIODS.forEach(([k,label])=>{ const b=document.createElement("button"); b.textContent=label; if(k===period) b.className="on";
     b.onclick=()=>{period=k; renderRank();}; $("ptabs").appendChild(b); });
   const ol=$("rankList"); ol.innerHTML="";
   if(!GAS_URL.startsWith("http")){ ol.innerHTML='<div class="empty">ランキングは準備中です</div>'; return; }
-  const list=ranking(t.key,hard,period).slice(0,10);
+  const list=ranking(t.key,rankHard,period).slice(0,10);
   if(!list.length){ ol.innerHTML='<div class="empty">まだ記録がありません。1位をねらおう</div>'; return; }
   list.forEach((r,i)=>{
     const li=document.createElement("li"); if(r.name===me) li.className="me";
@@ -383,7 +406,6 @@ async function submit(rec){
 }
 $("retry").onclick=start;
 $("next").onclick=()=>{cur=(cur+1)%TARTS.length; start();};
-$("decoy").onchange=start;
 start(); loadRank();
 </script>
 </body>
