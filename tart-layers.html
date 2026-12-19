@@ -371,8 +371,10 @@ async function submit(rec){
     return [label,i+1, ranking(rec.tart,rec.hard,k)[i]]; });
   const best=ranks.map(([l,n,r])=>`${l}${n}位`).join("・");
   const isNew = ranks[0][2] && ranks[0][2].t>=Date.now()-2000; // 今日の自己ベスト更新
+  // 名前を決めたらすぐ同じタルトのスタート画面に戻し、前回の結果だけ残す
+  start(); $("msg").className="msg ok";
+  $("msg").textContent = `前回 ${rec.time.toFixed(1)}秒（${rec.name}）` + (GAS_URL.startsWith("http") ? `　${best}` : "");
   if(GAS_URL.startsWith("http")){
-    $("msg").textContent += `　${best}`;
     if(ranks[0][1]===1 && isNew) setTimeout(()=>{ popText("👑 今日の1位！","combo"); burst(innerWidth/2,innerHeight*0.3,["#f1c40f","#ffe066","#fff"],90,12,{star:true,big:true}); },300);
     try{ await fetch(GAS_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(rec)}); }
     catch(e){ $("msg").textContent += "（送信に失敗しました）"; }
