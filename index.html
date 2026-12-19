@@ -28,7 +28,7 @@
   .stack .slot { border:1px dashed var(--line); border-radius:10px; padding:8px 12px; font-size:13px; color:var(--sub); }
   .label { font-size:12px; color:var(--sub); text-align:center; margin-bottom:6px; }
   .choices { display:grid; grid-template-columns:1fr; gap:7px; position:relative; }
-  .choices.wait { min-height:290px; }
+  .choices.wait { min-height:250px; }
   .choices.many { gap:5px; }
   .choices.many button { padding:8px 12px; font-size:14px; }
   .choices button { text-align:left; border:1px solid var(--line); background:var(--card); border-radius:12px; padding:11px 14px; font-size:15px; color:var(--ink); }
@@ -40,7 +40,7 @@
   .row { display:flex; gap:8px; margin-top:8px; }
   .row button { flex:1; border:none; border-radius:12px; padding:13px; font-size:15px; background:var(--ink); color:#fff; }
   .row button.sec { background:var(--line); color:var(--ink); }
-  .row button[hidden] { display:none; }
+  body:not(.playing) .playonly, body:not(.playing) .timer { display:none; }
   .score { font-size:12px; color:var(--sub); padding:0 16px; }
   /* 演出 */
   #fx { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:50; }
@@ -143,11 +143,12 @@
   <div class="qrow"><div class="q" id="q"></div><div class="timer" id="timer">0.0<small>秒</small></div></div>
   <div class="choices" id="choices"></div>
   <div class="msg" id="msg"></div>
+  <div class="playonly">
   <div class="stack" id="stack"></div>
   <div class="label">↑ 上　　（ここに下から積み上がります）　　下 ↓</div>
   <div class="row">
     <button class="sec" id="retry">やり直す</button>
-    <button id="next">次のタルト</button>
+  </div>
   </div>
   <section class="rank">
     <h2 id="rankTitle">ランキング</h2>
@@ -277,7 +278,7 @@ function elapsed(){ return (performance.now()-t0)/1000 + misses*PENALTY; }
 function showTime(v){ $("timer").innerHTML = `${v.toFixed(1)}<small>秒</small>`; }
 function start(){
   cdId++; // 数えている途中なら止める
-  $("retry").hidden=true; // 「やり直す」は解いている間だけ出す
+  document.body.classList.remove("playing"); // 時間・積み上げ・やり直すは解いている間だけ出す
   step=0; misses=0; finished=false; renderTabs(); renderScore();
   clearInterval(tick_); $("timer").className="timer"; showTime(0);
   renderRank();
@@ -314,7 +315,7 @@ function begin(m){
   }, i*700));
 }
 function play(){
-  const t=TARTS[cur]; $("retry").hidden=false;
+  const t=TARTS[cur]; document.body.classList.add("playing");
   let opts = t.layers.map(l=>l[0]);
   if(hard){
     const others = TARTS.filter((_,i)=>i!==cur).flatMap(x=>x.layers.map(l=>l[0])).filter(n=>!opts.includes(n));
@@ -509,7 +510,6 @@ async function submit(rec){
   }
 }
 $("retry").onclick=start;
-$("next").onclick=()=>{cur=(cur+1)%TARTS.length; start();};
 start(); loadRank();
 </script>
 </body>
