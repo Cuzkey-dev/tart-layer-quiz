@@ -118,30 +118,31 @@
   </section>
 </main>
 <script>
-// 層は「下から上」の順。色は見た目の目安
+// 層は「下から上」の順。[名前, 絵文字, 色]。色は見た目の目安
 const TARTS = [
   { key:"amamiru", name:"あまみる", full:"あまおうとミルククリームのタルト",
     layers:[
-      ["ケークタルト","#c9955c"],
-      ["チョコクランチ・ラズベリージャム","#8e3b46"],
-      ["ミルククリーム（練乳＋ホイップ）","#e9dcc4"],
-      ["チョコスポンジ","#5a3a2a"],
-      ["いちごクリーム","#e88fa0"],
+      ["ケークタルト","🥧","#c9955c"],
+      ["チョコクランチ・ラズベリージャム","🍫","#8e3b46"],
+      ["ミルククリーム（練乳＋ホイップ）","🥛","#e9dcc4"],
+      ["チョコスポンジ","🟫","#5a3a2a"],
+      ["いちごクリーム","🍓","#e88fa0"],
     ]},
   { key:"shine", name:"シャイン", full:"シャインマスカットといちごのタルト",
     layers:[
-      ["アーモンドタルト","#c08a4e"],
-      ["ベリーローズジャム（ラズベリー・ローズ・ライチ）","#b8435a"],
-      ["トンカ豆香るディプロマットクリーム","#e8cf8f"],
-      ["プレーンスポンジ","#e9c98a"],
-      ["シャインマスカルポーネクリーム","#b9cf8a"],
+      ["アーモンドタルト","🌰","#c08a4e"],
+      ["ベリーローズジャム（ラズベリー・ローズ・ライチ）","🌹","#b8435a"],
+      ["トンカ豆香るディプロマットクリーム","🍮","#e8cf8f"],
+      ["プレーンスポンジ","🍰","#e9c98a"],
+      ["シャインマスカルポーネクリーム","🍇","#b9cf8a"],
     ]},
   { key:"fuyumomo", name:"冬桃チーズ", full:"岡山県産冬桃がたりのベイクドチーズタルト（千葉・新宿店舗限定）",
     layers:[
-      ["北海道ベイクドチーズタルト（クランベリー入り）","#e3c27a"],
-      ["岡山県産冬桃（飾り・金箔）","#f3d9c2"],
+      ["北海道ベイクドチーズタルト（クランベリー入り）","🧀","#e3c27a"],
+      ["岡山県産冬桃（飾り・金箔）","🍑","#f3d9c2"],
     ]},
 ];
+const EMOJI = Object.fromEntries(TARTS.flatMap(t=>t.layers.map(l=>[l[0],l[1]])));
 const DARK = new Set(["#e9dcc4","#e8cf8f","#e9c98a","#b9cf8a","#e3c27a","#f3d9c2","#e88fa0"]);
 const $ = id => document.getElementById(id);
 const store = JSON.parse(localStorage.getItem("tartLayerScore") || "{}");
@@ -149,7 +150,7 @@ let cur = 0, step = 0, misses = 0, justAdded = false;
 // ===== タイムとランキング =====
 const GAS_URL = "https://script.google.com/macros/s/AKfycbyhf-Qk8XZco7cRqQq7CYpxrbtkRBA9NMJ_Np9f5mtSLw0BLcC76RTxGYMBr7VVaCUPwQ/exec"; // 記録置き場（Googleスプレッドシート＋GAS）
 const PENALTY = 3;             // まちがい1回あたりの加算秒
-let t0 = 0, tick_ = 0, finished = false, rows = [], period = "day";
+let t0 = 0, tick_ = 0, finished = false, rows = [], period = "day", sent = [];
 const myName = () => localStorage.getItem("tartLayerName") || "";
 const NONAME = "ななし";
 const PERIODS = [["day","今日"],["week","今週"],["month","今月"]];
@@ -237,7 +238,7 @@ function start(){
   }
   $("choices").innerHTML = "";
   shuffle(opts).forEach(name=>{
-    const b=document.createElement("button"); b.textContent=name; b.onclick=()=>pick(b,name);
+    const b=document.createElement("button"); b.textContent=`${EMOJI[name]||""} ${name}`; b.onclick=()=>pick(b,name);
     $("choices").appendChild(b);
   });
   $("msg").textContent=""; $("msg").className="msg";
@@ -253,8 +254,8 @@ function drawStack(){
   const t=TARTS[cur], st=$("stack"); st.innerHTML="";
   t.layers.forEach((l,i)=>{
     const d=document.createElement("div");
-    if(i<step){ d.className="layer"+(i===step-1&&justAdded?" new":""); d.style.background=l[1]; if(DARK.has(l[1])) d.style.color="#3a2e28";
-      d.innerHTML=`<span>${l[0]}</span><span>${i===0?"いちばん下":i===t.layers.length-1?"いちばん上":""}</span>`; }
+    if(i<step){ d.className="layer"+(i===step-1&&justAdded?" new":""); d.style.background=l[2]; if(DARK.has(l[2])) d.style.color="#3a2e28";
+      d.innerHTML=`<span>${l[1]} ${l[0]}</span><span>${i===0?"いちばん下":i===t.layers.length-1?"いちばん上":""}</span>`; }
     else { d.className="slot"; d.textContent = i===step ? `下から${i+1}番目は？` : "　"; }
     st.appendChild(d);
   });
@@ -270,7 +271,7 @@ function pick(btn,name){
     // ボタンと積み上がった層の両方からはじける。連続正解ほど派手に
     const pw=7+Math.min(combo,8)*0.8, n=28+Math.min(combo,8)*6;
     burst(bx,by,GREEN,n,pw,{star:combo>=3});
-    const nl=$("stack").children[step-1]; if(nl){ const [lx,ly]=center(nl); burst(lx,ly,[t.layers[step-1][1],...GREEN],18,6); }
+    const nl=$("stack").children[step-1]; if(nl){ const [lx,ly]=center(nl); burst(lx,ly,[t.layers[step-1][2],...GREEN],18,6); }
     sndOk(combo); vib(20);
     if(combo>=2) popText(`${combo} 連続！`,"combo");
     if(step===t.layers.length) finish();
@@ -301,7 +302,7 @@ function finish(){
   renderScore();
   // 完成のお祝い：ノーミスなら画面いっぱいの紙吹雪
   const perfect=misses===0, W=innerWidth, H=innerHeight;
-  const cols=perfect?["#f1c40f","#2ecc71","#ff6fa5","#5dade2","#ffffff",...t.layers.map(l=>l[1])]:GREEN;
+  const cols=perfect?["#f1c40f","#2ecc71","#ff6fa5","#5dade2","#ffffff",...t.layers.map(l=>l[2])]:GREEN;
   setTimeout(()=>{
     burst(W/2,H*0.45,cols,perfect?120:60,perfect?14:10,{star:true,big:true,up:4});
     if(perfect){ setTimeout(()=>burst(W*0.15,H*0.75,cols,60,12,{star:true,up:8}),180);
@@ -358,10 +359,14 @@ function renderRank(){
 }
 async function loadRank(){
   if(!GAS_URL.startsWith("http")) return;
-  try{ const j=await (await fetch(GAS_URL)).json(); if(j.ok){ rows=j.rows; renderRank(); } }catch(e){}
+  try{ const j=await (await fetch(GAS_URL+"?_="+Date.now(),{cache:"no-store"})).json();
+    if(j.ok){ // 送ったばかりの自分の記録がまだ返ってこなくても消さない
+      const has=r=>j.rows.some(x=>x.name===r.name&&x.tart===r.tart&&Math.abs(x.time-r.time)<0.05&&Math.abs(x.t-r.t)<120000);
+      sent=sent.filter(r=>Date.now()-r.t<600000 && !has(r));
+      rows=j.rows.concat(sent); renderRank(); } }catch(e){}
 }
 async function submit(rec){
-  rows.push({...rec, t:Date.now()}); renderRank(); // 先に自分の記録を表に出す
+  const mine={...rec, t:Date.now()}; rows.push(mine); sent.push(mine); renderRank(); // 先に自分の記録を表に出す
   const ranks=PERIODS.map(([k,label])=>{ const i=ranking(rec.tart,rec.hard,k).findIndex(r=>r.name===rec.name);
     return [label,i+1, ranking(rec.tart,rec.hard,k)[i]]; });
   const best=ranks.map(([l,n,r])=>`${l}${n}位`).join("・");
