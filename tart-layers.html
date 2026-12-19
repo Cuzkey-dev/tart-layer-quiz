@@ -106,10 +106,22 @@
   .modal input { width:100%; font-size:17px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:10px; }
   .modal button { width:100%; border:none; border-radius:12px; padding:13px; font-size:16px; font-weight:bold; background:var(--ink); color:#fff; }
   .modal .skip { font-size:12px; color:var(--sub); margin-top:10px; }
-  .choices button.bq.right:disabled, .choices button.bq.wrong:disabled { opacity:1; }
-  .bonusq { text-align:center; font-size:17px; font-weight:900; padding:4px 0 6px; }
-  .bonusq span { display:block; font-size:12px; color:#b8860b; letter-spacing:.05em; }
-  .choices button small { font-size:12px; color:var(--sub); margin-left:2px; }
+  .bonusbox { border:3px solid #e0b100; background:linear-gradient(#fffbea,#fff); position:relative; animation:bpop .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bpop { 0%{ transform:scale(.5) rotate(-4deg); opacity:0 } 100%{ transform:none; opacity:1 } }
+  .bonusbox .btag { position:absolute; top:-14px; left:50%; transform:translateX(-50%); background:#e0b100; color:#fff; font-weight:900;
+                    font-size:13px; letter-spacing:.2em; padding:3px 14px; border-radius:999px; }
+  .bonusbox h3 { color:#9a7400; font-size:22px; margin-top:4px; }
+  .bonusbox .bpt { font-size:13px; color:#b8860b; font-weight:bold; margin-bottom:8px; }
+  .bonusbox .bqq { font-size:17px; font-weight:900; margin-bottom:10px; }
+  .bonusbox .bopts { display:flex; flex-direction:column; gap:7px; }
+  .modal .bonusbox .bopts button { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:normal; font-size:15px; text-align:left; padding:11px 12px; }
+  .modal .bonusbox .bopts button small { font-size:12px; color:var(--sub); }
+  .modal .bonusbox .bopts button:disabled { opacity:.4; }
+  .modal .bonusbox .bopts button.right { opacity:1; border-color:var(--ok); background:#e3f5ea; font-weight:bold; }
+  .modal .bonusbox .bopts button.wrong { opacity:1; border-color:var(--ng); background:#fdecea; animation:shake .3s; }
+  .bonusbox .bres { font-size:13px; text-align:left; line-height:1.55; margin-top:10px; }
+  .bonusbox .bres.ok b { color:var(--ok); font-size:15px; } .bonusbox .bres.ng b { color:var(--ng); font-size:15px; }
+  .modal .bonusbox .bnext { margin-top:10px; }
   .modal .bd { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 8px; font-size:12px; color:var(--ok); margin-bottom:8px; }
   .modal .bd span { background:#e3f5ea; border-radius:999px; padding:2px 8px; }
   .modal h3 { font-size:26px; }
@@ -376,27 +388,31 @@ function finish(){
   setTimeout(()=>{ if(id===cdId) (t.pair ? bonus(rec,t,perfect) : askName(rec,t,perfect)); }, 1700);
 }
 function total(rec){ return Math.max(0, rec.parts.reduce((a,[,v])=>a+v,0)); }
-// ボーナス問題：このタルトに合わせるドリンクは？（1回だけ）
+// ボーナス問題：このタルトに合わせるドリンクは？（ポップアップで1回だけ。枠外タップでは閉じない）
 function bonus(rec,t,perfect){
-  const c=$("choices"); c.innerHTML=""; c.classList.remove("wait","many");
-  const h=document.createElement("div"); h.className="bonusq";
-  h.innerHTML=`<span>ボーナス問題 +${PT.bonus}点</span>${t.name}に合わせるドリンクは？`; c.appendChild(h);
-  popText("ボーナス問題！","combo"); tone(659,0,0.1,"triangle"); tone(880,0.08,0.15,"triangle");
+  const m=document.createElement("div"); m.className="modal";
+  m.innerHTML=`<div class="box bonusbox"><div class="btag">BONUS</div><h3>ボーナス問題</h3>
+    <div class="bpt">正解で +${PT.bonus}点</div><div class="bqq">${t.name}に合わせるドリンクは？</div>
+    <div class="bopts"></div><div class="bres"></div></div>`;
+  const opts=m.querySelector(".bopts"), res=m.querySelector(".bres");
   shuffle(DRINKS).forEach(([d,ab,em])=>{
-    const b=document.createElement("button"); b.className="bq"; b.innerHTML=`${em} ${d}<small>（${ab}）</small>`;
+    const b=document.createElement("button"); b.innerHTML=`${em} ${d}<small>（${ab}）</small>`;
     b.onclick=()=>{
-      [...c.querySelectorAll("button")].forEach(x=>x.disabled=true);
+      [...opts.querySelectorAll("button")].forEach(x=>x.disabled=true);
       const ok=d===t.pair.drink, [bx,by]=center(b);
-      if(ok){ b.classList.add("right"); burst(bx,by,["#f1c40f",...GREEN],60,10,{star:true}); sndOk(6); vib(30);
+      if(ok){ b.classList.add("right"); burst(bx,by,["#f1c40f",...GREEN],70,10,{star:true}); sndOk(6); vib(30);
               rec.parts.push(["ボーナス",PT.bonus]); popText(`+${PT.bonus}点！`,"combo"); }
       else { b.classList.add("wrong"); burst(bx,by,RED,26,6,{g:0.35}); sndNg(); vib([60,40,60]);
-             [...c.querySelectorAll("button")].find(x=>x.textContent.includes(t.pair.drink)).classList.add("right"); }
-      $("msg").className="msg "+(ok?"ok":"ng");
-      $("msg").textContent=(ok?"正解！":`正解は ${t.pair.drink}。`)+t.pair.why;
-      const id=cdId; setTimeout(()=>{ if(id===cdId) askName(rec,t,perfect); }, ok?1800:2600);
+             [...opts.querySelectorAll("button")].find(x=>x.textContent.includes(t.pair.drink)).classList.add("right"); }
+      res.className="bres "+(ok?"ok":"ng");
+      res.innerHTML=`<b>${ok?"正解！":"ざんねん！ 正解は "+t.pair.drink}</b><br>${t.pair.why}`;
+      const next=document.createElement("button"); next.className="bnext"; next.textContent="つぎへ";
+      const id=cdId; next.onclick=()=>{ m.remove(); if(id===cdId) askName(rec,t,perfect); };
+      res.appendChild(next);
     };
-    c.appendChild(b);
+    opts.appendChild(b);
   });
+  document.body.appendChild(m); tone(659,0,0.1,"triangle"); tone(880,0.08,0.15,"triangle"); tone(1175,0.16,0.2,"triangle");
 }
 // クリア後に名前を聞く（任意）。枠の外をタップしたら名前なしで記録
 function askName(rec,t,perfect){
