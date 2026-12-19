@@ -42,7 +42,7 @@
   .stack.flash-ng { animation:ngflash .4s; }
   @keyframes ngflash { 0%,100%{box-shadow:none} 30%{box-shadow:0 0 0 4px rgba(192,57,43,.6)} }
   .combo { position:fixed; left:50%; top:38%; transform:translate(-50%,-50%); font-size:30px; font-weight:900; color:var(--ok);
-           text-shadow:0 2px 0 #fff,0 0 12px rgba(46,125,79,.5); pointer-events:none; z-index:60; animation:combo .8s ease-out forwards; }
+           text-shadow:0 2px 0 #fff,0 0 12px rgba(46,125,79,.5); pointer-events:none; white-space:nowrap; z-index:60; animation:combo .8s ease-out forwards; }
   @keyframes combo { 0%{opacity:0; transform:translate(-50%,-50%) scale(.5)} 25%{opacity:1; transform:translate(-50%,-50%) scale(1.25)}
                      100%{opacity:0; transform:translate(-50%,-90%) scale(1)} }
   .banner { position:fixed; left:50%; top:45%; transform:translate(-50%,-50%); background:#fff; border-radius:20px; padding:18px 26px;
@@ -52,6 +52,31 @@
   @keyframes banner { 0%{opacity:0; transform:translate(-50%,-50%) scale(.4)} 15%{opacity:1; transform:translate(-50%,-50%) scale(1.1)}
                       25%{transform:translate(-50%,-50%) scale(1)} 80%{opacity:1} 100%{opacity:0; transform:translate(-50%,-60%) scale(1)} }
   body.shake { animation:shake .3s; }
+  /* タイムとランキング */
+  .namebar { padding:0 16px 6px; font-size:13px; color:var(--sub); }
+  .namebar input { font-size:16px; padding:7px 10px; border:1px solid var(--line); border-radius:10px; width:12em; color:var(--ink); background:var(--card); }
+  .namebar input.need { border-color:var(--ng); box-shadow:0 0 0 3px rgba(192,57,43,.2); }
+  .timer { font-size:28px; font-weight:900; font-variant-numeric:tabular-nums; text-align:right; margin:-4px 2px 4px; }
+  .timer small { font-size:13px; font-weight:normal; margin-left:2px; color:var(--sub); }
+  .timer.done { color:var(--ok); }
+  .penalty { position:fixed; font-size:20px; font-weight:900; color:var(--ng); pointer-events:none; z-index:60; animation:pen .9s ease-out forwards; }
+  @keyframes pen { 0%{opacity:0; transform:scale(.6)} 20%{opacity:1; transform:scale(1.2)} 100%{opacity:0; transform:translateY(-30px)} }
+  .rank { margin-top:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .rank h2 { font-size:16px; margin:0 0 8px; }
+  .ptabs { display:flex; gap:6px; margin-bottom:8px; }
+  .ptabs button { flex:1; border:1px solid var(--line); background:var(--bg); border-radius:999px; padding:7px; font-size:14px; color:var(--ink); }
+  .ptabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .rank ol { list-style:none; margin:0; padding:0; }
+  .rank li { display:flex; gap:10px; align-items:center; padding:8px 4px; border-bottom:1px solid var(--line); font-size:15px; }
+  .rank li:last-child { border-bottom:none; }
+  .rank li .no { width:2em; text-align:center; font-weight:900; color:var(--sub); }
+  .rank li:nth-child(1) .no { color:#d4a017; } .rank li:nth-child(2) .no { color:#9aa4ad; } .rank li:nth-child(3) .no { color:#b87333; }
+  .rank li .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank li .tm { font-variant-numeric:tabular-nums; font-weight:bold; }
+  .rank li .ms { font-size:12px; color:var(--sub); width:4.5em; text-align:right; }
+  .rank li.me { background:#e3f5ea; border-radius:8px; }
+  .rank .empty { color:var(--sub); font-size:14px; padding:8px 4px; }
+  .rnote { font-size:12px; color:var(--sub); margin-top:8px; }
 </style>
 </head>
 <body>
@@ -61,10 +86,12 @@
   <label><input type="checkbox" id="decoy"> ほかのタルトの層もまぜる（むずかしい）</label>
   <label><input type="checkbox" id="sound" checked> 音</label>
 </div>
+<div class="namebar"><label>名前 <input id="name" maxlength="12" placeholder="ランキングに載る名前" autocomplete="nickname"></label></div>
 <canvas id="fx"></canvas>
 <div class="score" id="score"></div>
 <main>
   <div class="q" id="q"></div>
+  <div class="timer" id="timer">0.0<small>秒</small></div>
   <div class="stack" id="stack"></div>
   <div class="label">↑ 上　　（ここに下から積み上がります）　　下 ↓</div>
   <div class="msg" id="msg"></div>
@@ -73,6 +100,12 @@
     <button class="sec" id="retry">やり直す</button>
     <button id="next">次のタルト</button>
   </div>
+  <section class="rank">
+    <h2 id="rankTitle">ランキング</h2>
+    <div class="ptabs" id="ptabs"></div>
+    <ol id="rankList"></ol>
+    <div class="rnote">タイム＝かかった時間＋まちがい1回につき3秒。1人いちばん速い記録だけ載ります。</div>
+  </section>
 </main>
 <script>
 // 層は「下から上」の順。色は見た目の目安
@@ -103,6 +136,11 @@ const DARK = new Set(["#e9dcc4","#e8cf8f","#e9c98a","#b9cf8a","#e3c27a","#f3d9c2
 const $ = id => document.getElementById(id);
 const store = JSON.parse(localStorage.getItem("tartLayerScore") || "{}");
 let cur = 0, step = 0, misses = 0, justAdded = false;
+// ===== タイムとランキング =====
+const GAS_URL = "https://script.google.com/macros/s/AKfycbyhf-Qk8XZco7cRqQq7CYpxrbtkRBA9NMJ_Np9f5mtSLw0BLcC76RTxGYMBr7VVaCUPwQ/exec"; // 記録置き場（Googleスプレッドシート＋GAS）
+const PENALTY = 3;             // まちがい1回あたりの加算秒
+let t0 = 0, tick_ = 0, finished = false, rows = [], period = "day", pending = null;
+const PERIODS = [["day","今日"],["week","今週"],["month","今月"]];
 
 // ===== 演出（はじけるパーティクル・音・振動） =====
 const fx=$("fx"), ctx=fx.getContext("2d"); let parts=[], raf=0;
@@ -172,8 +210,13 @@ function renderScore(){
   const t=TARTS[cur], s=store[t.key]||{play:0,perfect:0};
   $("score").textContent = `${t.name}：${s.play}回中 ノーミス ${s.perfect}回`;
 }
+function elapsed(){ return (performance.now()-t0)/1000 + misses*PENALTY; }
+function showTime(v){ $("timer").innerHTML = `${v.toFixed(1)}<small>秒</small>`; }
 function start(){
-  step=0; misses=0; renderTabs(); renderScore();
+  step=0; misses=0; finished=false; renderTabs(); renderScore();
+  clearInterval(tick_); t0=performance.now(); $("timer").className="timer"; showTime(0);
+  tick_=setInterval(()=>showTime(elapsed()),100);
+  renderRank();
   const t=TARTS[cur];
   $("q").innerHTML = `<b>${t.name}</b>（${t.full}）の層を、<b>いちばん下から</b>順にタップ`;
   let opts = t.layers.map(l=>l[0]);
@@ -220,6 +263,9 @@ function pick(btn,name){
     const st=$("stack"); st.classList.remove("flash-ng"); void st.offsetWidth; st.classList.add("flash-ng");
     document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake");
     sndNg(); vib([60,40,60]);
+    const tr=$("timer").getBoundingClientRect(), pe=document.createElement("div");
+    pe.className="penalty"; pe.textContent=`+${PENALTY}秒`; pe.style.left=(tr.right-70)+"px"; pe.style.top=(tr.top-6)+"px";
+    document.body.appendChild(pe); setTimeout(()=>pe.remove(),950); showTime(elapsed());
     const isOther = !t.layers.some(l=>l[0]===name);
     $("msg").className="msg ng";
     $("msg").textContent = isOther ? `「${name}」は${t.name}の層ではありません` : `ちがいます。下から${step+1}番目ではありません`;
@@ -227,11 +273,14 @@ function pick(btn,name){
 }
 function finish(){
   const t=TARTS[cur], s=store[t.key]||{play:0,perfect:0};
+  clearInterval(tick_); finished=true;
+  const time=Math.round(elapsed()*10)/10; showTime(time); $("timer").className="timer done";
+  const rec={name:$("name").value.trim(), tart:t.key, time, miss:misses, hard:$("decoy").checked?1:0};
   s.play++; if(misses===0) s.perfect++; store[t.key]=s;
   localStorage.setItem("tartLayerScore", JSON.stringify(store));
   [...$("choices").children].forEach(b=>b.disabled=true);
   $("msg").className="msg ok";
-  $("msg").textContent = misses===0 ? "全部正解！ノーミスです" : `完成！まちがい ${misses}回`;
+  $("msg").textContent = (misses===0 ? "全部正解！ノーミスです" : `完成！まちがい ${misses}回`) + `　タイム ${time.toFixed(1)}秒`;
   renderScore();
   // 完成のお祝い：ノーミスなら画面いっぱいの紙吹雪
   const perfect=misses===0, W=innerWidth, H=innerHeight;
@@ -241,13 +290,67 @@ function finish(){
     if(perfect){ setTimeout(()=>burst(W*0.15,H*0.75,cols,60,12,{star:true,up:8}),180);
                  setTimeout(()=>burst(W*0.85,H*0.75,cols,60,12,{star:true,up:8}),320); }
     sndClear(perfect); vib(perfect?[30,40,30,40,120]:[30,40,60]);
-    popText(perfect?"PERFECT!":"完成！","banner", perfect?`${t.name} ノーミス`:`まちがい ${misses}回`);
+    popText(perfect?"PERFECT!":"完成！","banner", `${time.toFixed(1)}秒` + (perfect?"　ノーミス":`（まちがい ${misses}回）`));
   },250);
+  if(rec.name) submit(rec);
+  else { pending=rec; $("name").classList.add("need"); $("msg").textContent += "　名前を入れるとランキングに載ります"; }
+}
+// 順位（1人1件・いちばん速い記録）
+function periodStart(p){
+  const d=new Date(); d.setHours(0,0,0,0);
+  if(p==="week") d.setDate(d.getDate()-(d.getDay()+6)%7); // 月曜はじまり
+  if(p==="month") d.setDate(1);
+  return d.getTime();
+}
+function ranking(tart,hard,p){
+  const s=periodStart(p), best={};
+  rows.filter(r=>r.tart===tart && (r.hard?1:0)===hard && r.t>=s).forEach(r=>{
+    if(!best[r.name] || r.time<best[r.name].time) best[r.name]=r; });
+  return Object.values(best).sort((a,b)=>a.time-b.time || a.t-b.t);
+}
+function renderRank(){
+  const t=TARTS[cur], hard=$("decoy").checked?1:0, me=$("name").value.trim();
+  $("rankTitle").textContent = `ランキング：${t.name}${hard?"（むずかしい）":""}`;
+  $("ptabs").innerHTML="";
+  PERIODS.forEach(([k,label])=>{ const b=document.createElement("button"); b.textContent=label; if(k===period) b.className="on";
+    b.onclick=()=>{period=k; renderRank();}; $("ptabs").appendChild(b); });
+  const ol=$("rankList"); ol.innerHTML="";
+  if(!GAS_URL.startsWith("http")){ ol.innerHTML='<div class="empty">ランキングは準備中です</div>'; return; }
+  const list=ranking(t.key,hard,period).slice(0,10);
+  if(!list.length){ ol.innerHTML='<div class="empty">まだ記録がありません。1位をねらおう</div>'; return; }
+  list.forEach((r,i)=>{
+    const li=document.createElement("li"); if(r.name===me) li.className="me";
+    const sp=(c,x)=>{const e=document.createElement("span"); e.className=c; e.textContent=x; li.appendChild(e);};
+    sp("no",i+1); sp("nm",r.name); sp("tm",Number(r.time).toFixed(1)+"秒"); sp("ms",r.miss?`ミス${r.miss}`:"ノーミス");
+    ol.appendChild(li);
+  });
+}
+async function loadRank(){
+  if(!GAS_URL.startsWith("http")) return;
+  try{ const j=await (await fetch(GAS_URL)).json(); if(j.ok){ rows=j.rows; renderRank(); } }catch(e){}
+}
+async function submit(rec){
+  pending=null; $("name").classList.remove("need");
+  rows.push({...rec, t:Date.now()}); renderRank(); // 先に自分の記録を表に出す
+  const ranks=PERIODS.map(([k,label])=>{ const i=ranking(rec.tart,rec.hard,k).findIndex(r=>r.name===rec.name);
+    return [label,i+1, ranking(rec.tart,rec.hard,k)[i]]; });
+  const best=ranks.map(([l,n,r])=>`${l}${n}位`).join("・");
+  const isNew = ranks[0][2] && ranks[0][2].t>=Date.now()-2000; // 今日の自己ベスト更新
+  if(GAS_URL.startsWith("http")){
+    $("msg").textContent += `　${best}`;
+    if(ranks[0][1]===1 && isNew) setTimeout(()=>{ popText("👑 今日の1位！","combo"); burst(innerWidth/2,innerHeight*0.3,["#f1c40f","#ffe066","#fff"],90,12,{star:true,big:true}); },2150);
+    try{ await fetch(GAS_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(rec)}); }
+    catch(e){ $("msg").textContent += "（送信に失敗しました）"; }
+    loadRank();
+  }
 }
 $("retry").onclick=start;
 $("next").onclick=()=>{cur=(cur+1)%TARTS.length; start();};
 $("decoy").onchange=start;
-start();
+$("name").value = localStorage.getItem("tartLayerName") || "";
+$("name").onchange=()=>{ const v=$("name").value.trim(); localStorage.setItem("tartLayerName",v);
+  if(v && pending && finished){ pending.name=v; submit(pending); } else renderRank(); };
+start(); loadRank();
 </script>
 </body>
 </html>
